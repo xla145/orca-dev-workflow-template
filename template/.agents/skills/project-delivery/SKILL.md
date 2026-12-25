@@ -9,7 +9,7 @@ description: 项目主会话协调与混合编排研发流程，涵盖任务拆�
 
 ## 多任务协调
 
-1. **建 Run 与定范围。** 主会话（Coordinator）只调度本次获授权的任务。多步骤或并行任务通过 `orca orchestration run-create --environment local --objective "<目标>"` 建立 Run，并用 `task-create` 拆出子任务及依赖（`--deps`）。需要落盘归档的开发/交付任务按[模板](../../../workspace/tasks/TEMPLATE.md)记录 Run/Task/Gate ID 与工作树映射；只读请求沿用对话记录，不创建台账文件。
+1. **先转译再建 Run 与定范围。** 收到用户口语需求后，主会话（Coordinator）先执行全局前置转译，将其整理为紧凑、无歧义的结构化 AI 指令（目标、涉及仓库与边界、可验证验收标准、禁止项、授权终点与回报字段）；意图清晰直接派发，缺关键前提或有歧义时先向用户简短确认。严禁将未经整理的口语原话直接转发给 Worker 或 Bot。主会话只调度本次获授权的任务。多步骤或并行任务通过 `orca orchestration run-create --environment local --objective "<目标>"` 建立 Run，并用 `task-create` 拆出子任务及依赖（`--deps`）。需要落盘归档的开发/交付任务按[模板](../../../workspace/tasks/TEMPLATE.md)记录 Run/Task/Gate ID 与工作树映射；只读请求沿用对话记录，不创建台账文件。
 2. **挂 Gate 与选任务。** 需要用户确认方案、审查放行或发布审批的节点，用 `gate-create --task <task_id>` 挂原生决策门禁；未 `gate-resolve` 前不放行下游。每次被唤醒时执行 `task-list --environment local --ready --brief` 选取就绪任务。已授权并行时对互不冲突的就绪任务并发启动 Worker（单批不超过 4 个），否则串行。
 3. **核对并登记占用。** 派发前查 `orca orchestration worker-list --environment local --json`、原会话、在途进程、工作树真实路径与共享链接、分支、端口、数据库数据范围、缓存、CI/Jenkins 队列和环境。独立工作树可并发，重叠写入、共享构建输出或测试数据冲突时排队。合并、共享环境发布至验收共用一个串行队列，等待审批期间不预占。
 4. **分渠道派发。** 按[执行角色和编排边界](../../../AGENTS.md#执行角色和编排边界)区分渠道：代码链路（分析 / 实现 / 审查）走「Orca 编排调度」启动受监管 Worker；环境与外围链路（部署 / 测试 / 查日志）走「Bot 任务消息」。收到任务的 Worker 和 Bot 仅执行指定阶段并回报主会话，不写共享台账、不转派、不改变授权。
