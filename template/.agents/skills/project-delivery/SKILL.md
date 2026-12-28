@@ -19,8 +19,8 @@ description: 项目主会话协调与混合编排研发流程，涵盖任务拆�
 ### Orca 编排调度
 
 - 研发 Worker 统一使用 `--worktree current` 启动（确保可读根 `AGENTS.md` 与 `.agents/skills/`），由主会话按「Git 工作树管理」在 `target/<任务标识>/<子仓名>` 预建并回收隔离工作树。
-- 将完整任务说明写入临时 spec 文件，通过 `orca orchestration worker-start --environment local --task <task_id> --worktree current --agent <codex|claude> --spec-file <path> --json` 启动（分析与实现默认 `codex`，独立代码审查默认 `claude`）。spec 须写清父/子任务 ID、唯一尝试编号、授权终点、根约定与 Skill 路径、仓库、唯一允许操作的工作树路径、分支、完整基线 SHA、允许与禁止操作、资源锁避让项、验收标准和回报字段。
-- 监管与续跑：执行中用 `worker-show` / `worker-read` 查进度；Worker 发起 `ask` 时按授权用 `orchestration reply` 答复或先请示用户；审查发现 P0/P1 需返修时，用 `orchestration send --to dispatch:<实现dispatch_id>` 发回原实现 Worker（新尝试编号，最多 3 轮），完成后重新拉起审查 Worker 复审。
+- 将完整任务说明写入临时 spec 文件，通过 `orca orchestration worker-start --environment local --task <task_id> --worktree current --agent <codex|claude> --spec-file <path> --json` 启动（分析与实现默认 `codex`，独立代码审查默认 `claude`）。**降耗分流**：复现清晰的单仓小 Bug 跳过单独的 `技术分析 Worker`，直接由 1 个 `代码实现 Worker` 在隔离工作树内一步完成「定位 + 修复 + 针对性自测」；多模块/复杂新需求先只读分析出方案，经用户确认后再开编码，杜绝方案未定多轮返工。spec 须写清父/子任务 ID、唯一尝试编号、授权终点、根约定与 Skill 路径、仓库、唯一允许操作的工作树路径、分支、完整基线 SHA、允许与禁止操作、资源锁避让项、验收标准和回报字段。
+- 监管与续跑：执行中用 `worker-show` / `worker-read` 查进度；Worker 发起 `ask` 时按授权用 `orchestration reply` 答复或先请示用户；审查发现真 P0/P1 需返修时，**必须复用原实现会话**（`orchestration send --to dispatch:<实现dispatch_id>`，新尝试编号，最多 1 轮）以复用上下文缓存，严禁为返修另起新实现 Worker；复审同样**复用原审查会话且只核验本次修复增量 diff**，禁止对未改动代码再发掘新 P1。P2 一律不触发返修。
 - `worker_done` 仅代表该任务结束，不代表门禁或业务验收通过。
 
 ### Bot 任务消息
@@ -49,4 +49,4 @@ description: 项目主会话协调与混合编排研发流程，涵盖任务拆�
 1. **涉及 UI 的 Bug 修复与功能开发先用 DEV 配置起服实测并截图留证**：若变更涉及前端页面、交互或视觉表现，须在隔离工作树核对并登记空闲端口后，**默认使用 DEV 配置信息**（`dev` Profile、前端 DEV 代理及 `DEV_*` 测试凭据，严禁连 TEST 或生产）启动本地服务，由主会话派单给测试 Bot（传本地地址、`DEV_*` 角色键名、本机安全配置路径、证据截图目录 `outputs/qa/<任务ID>/<尝试编号>/` 及验收项）使用 `agent-browser` 完成真实 UI 验证，**留存通过/失败关键截图与逐项通过结果**，结束后停止本次临时服务并释放端口；禁止仅用构建或单测代替 UI 实测。
 2. 单独 Review、开发自测结束、提交、合并或处理冲突前，执行[统一代码审查](../code-review/SKILL.md)。来源违规或无法核实立即停止。
 3. 审查时只读检查，报告实际版本、所用清单、P0/P1/P2 数量、问题位置、触发条件、影响、建议、实测结果、未核实项及提交/合并结论。
-4. 初审不计轮次。每次自动修复前在任务记录中递增轮次，修复、复测和复审合计一轮，同一需求最多 3 轮。第 3 轮后仍有阻断则停止并报告所需决策。阻断未解除不得提交、合并或发布。
+4. 初审不计轮次。自动修复、复测与增量复审合计 1 轮，**同一需求最多自动修复 1 轮**（即最多「初审 + 1 次增量复审」）；P2 一律不触发返修。1 轮后仍有真 P0/P1 则立即停止并转交人工审核。阻断未解除不得提交、合并或发布。
