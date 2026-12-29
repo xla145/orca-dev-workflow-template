@@ -19,7 +19,7 @@ description: 项目主会话协调与混合编排研发流程，涵盖任务拆�
 ### Orca 编排调度
 
 - 研发 Worker 统一使用 `--worktree current` 启动（确保可读根 `AGENTS.md` 与 `.agents/skills/`），由主会话按「Git 工作树管理」在 `target/<任务标识>/<子仓名>` 预建并回收隔离工作树。
-- 将完整任务说明写入临时 spec 文件，通过 `orca orchestration worker-start --environment local --task <task_id> --worktree current --agent <codex|claude> --spec-file <path> --json` 启动（分析与实现默认 `codex`，独立代码审查默认 `claude`）。**降耗分流**：复现清晰的单仓小 Bug 跳过单独的 `技术分析 Worker`，直接由 1 个 `代码实现 Worker` 在隔离工作树内一步完成「定位 + 修复 + 针对性自测」；多模块/复杂新需求先只读分析出方案，经用户确认后再开编码，杜绝方案未定多轮返工。spec 须写清父/子任务 ID、唯一尝试编号、授权终点、根约定与 Skill 路径、仓库、唯一允许操作的工作树路径、分支、完整基线 SHA、允许与禁止操作、资源锁避让项、验收标准和回报字段。
+- 将完整任务说明写入临时 spec 文件，通过 `orca orchestration worker-start --environment local --task <task_id> --worktree current --agent <codex|claude> --spec-file <path> --json` 启动（分析与实现默认 `codex`，独立代码审查默认 `claude`）。**降耗分流**：复现清晰的单仓小 Bug 跳过单独的 `技术分析 Worker`，直接由 1 个 `代码实现 Worker` 在隔离工作树内一步完成「定位 + 修复 + 针对性自测」；多模块/复杂新需求先只读分析出方案（**必含「修改影响范围」**：拟改动清单、1 跳共享调用方跨业务影响、明确不动范围与防回归验证项），经用户确认后再开编码，杜绝方案未定多轮返工。spec 须写清父/子任务 ID、唯一尝试编号、授权终点、根约定与 Skill 路径、仓库、唯一允许操作的工作树路径、分支、完整基线 SHA、允许与禁止操作、资源锁避让项、验收标准和回报字段。
 - 监管与续跑：执行中用 `worker-show` / `worker-read` 查进度；Worker 发起 `ask` 时按授权用 `orchestration reply` 答复或先请示用户；审查发现真 P0/P1 需返修时，**必须复用原实现会话**（`orchestration send --to dispatch:<实现dispatch_id>`，新尝试编号，最多 1 轮）以复用上下文缓存，严禁为返修另起新实现 Worker；复审同样**复用原审查会话且只核验本次修复增量 diff**，禁止对未改动代码再发掘新 P1。P2 一律不触发返修。
 - `worker_done` 仅代表该任务结束，不代表门禁或业务验收通过。
 
